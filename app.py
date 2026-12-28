@@ -11,7 +11,7 @@ st.set_page_config(
     layout="centered",
 )
 
-VECTOR_DIR = os.path.join(os.path.dirname(__file__), "vector_store")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_NAME = "all-MiniLM-L6-v2"
 GROQ_MODEL = "llama-3.1-8b-instant"
 TOP_K = 4
@@ -33,8 +33,10 @@ SAMPLE_QUESTIONS = [
 
 @st.cache_resource
 def load_assets():
-    index = faiss.read_index(os.path.join(VECTOR_DIR, "index.faiss"))
-    with open(os.path.join(VECTOR_DIR, "chunks.json"), "r", encoding="utf-8") as f:
+    index_path = os.path.join(BASE_DIR, "index.faiss")
+    chunks_path = os.path.join(BASE_DIR, "chunks.json")
+    index = faiss.read_index(index_path)
+    with open(chunks_path, "r", encoding="utf-8") as f:
         chunks = json.load(f)
     embedder = SentenceTransformer(MODEL_NAME)
     return index, chunks, embedder
@@ -61,10 +63,11 @@ def retrieve_context(query: str, index, chunks, embedder, top_k: int = TOP_K):
 
 
 def ask_groq(client: Groq, question: str, retrieved: list) -> str:
-    context_block = "\n\n".join(
-        f"} | Score: {r['score']:.3f}]\n{r['text']}"
-        for r in retrieved
-    )
+    parts = []
+    for r in retrieved:
+        parts.append(f"} | Score: {r['score']:.3f}]\n{r['text']}")
+    context_block = "\n\n".join(parts)
+
     completion = client.chat.completions.create(
         model=GROQ_MODEL,
         temperature=0.1,
@@ -79,11 +82,13 @@ def ask_groq(client: Groq, question: str, retrieved: list) -> str:
     return completion.choices[0].message.content
 
 
+# --- Session State ---
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "pending_question" not in st.session_state:
     st.session_state.pending_question = None
 
+# --- Sidebar ---
 with st.sidebar:
     st.header("🛍️ ShopEasy Help")
     st.write("Ask anything about delivery, returns, refunds, payments, order tracking, or warranty.")
@@ -98,17 +103,19 @@ with st.sidebar:
         st.session_state.pending_question = None
         st.rerun()
 
+# --- Main Header ---
 st.title("ShopEasy Customer Support")
 st.caption("Powered by ShopEasy policy documents • Read-only assistant")
 
 api_key = os.getenv("GROQ_API_KEY") or st.secrets.get("GROQ_API_KEY", "")
 if not api_key:
-    st.error("Missing `GROQ_API_KEY`. Set it in your environment or Streamlit Secrets.")
+    st.error("Missing `GROQ_API_KEY`. Add it in Streamlit Community Cloud → Settings → Secrets.")
     st.stop()
 
 index, chunks, embedder = load_assets()
 client = Groq(api_key=api_key)
 
+# --- Chat History ---
 if not st.session_state.messages:
     st.info("Type a question below or pick one from the sidebar to get started.")
 
@@ -121,6 +128,7 @@ for msg in st.session_state.messages:
                     st.markdown(f"**{r['source']}** (score: `{r['score']:.3f}`)")
                     st.caption(r["text"])
 
+# --- Handle Input ---
 typed_prompt = st.chat_input("Ask a question about your order or ShopEasy policies...")
 active_prompt = typed_prompt or st.session_state.pending_question
 st.session_state.pending_question = None
