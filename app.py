@@ -1,4 +1,3 @@
-%%writefile /content/shopeasy_rag/app.py
 import json
 import os
 import faiss
