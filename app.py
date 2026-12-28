@@ -63,9 +63,10 @@ def retrieve_context(query: str, index, chunks, embedder, top_k: int = TOP_K):
 
 
 def ask_groq(client: Groq, question: str, retrieved: list) -> str:
-    parts = []
-    for r in retrieved:
-        parts.append(f"} | Score: {r['score']:.3f}]\n{r['text']}")
+    parts = [
+        f"[{r['source']} | Score: {r['score']:.3f}]\n{r['text']}"
+        for r in retrieved
+    ]
     context_block = "\n\n".join(parts)
 
     completion = client.chat.completions.create(
