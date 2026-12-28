@@ -13,7 +13,7 @@ st.set_page_config(
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_NAME = "all-MiniLM-L6-v2"
-GROQ_MODEL = "llama-3.1-8b-instant"
+GROQ_MODEL = "openai/gpt-oss-120b"
 TOP_K = 4
 
 SYSTEM_PROMPT = """You are the ShopEasy customer support assistant.
